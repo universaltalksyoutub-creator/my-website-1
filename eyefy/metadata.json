@@ -1,0 +1,6 @@
+{
+  "name": "MAISON ÉLORA — Luxury Eyewear",
+  "description": "An Expression of Timeless Vision. Handcrafted luxury sunglasses and designer optical eyewear by MAISON ÉLORA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

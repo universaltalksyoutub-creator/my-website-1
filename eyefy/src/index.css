@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-ivory: #F7F1E9;
+  --color-ivory-secondary: #F0E8DE;
+  --color-card-cream: #F5EEE5;
+  --color-obsidian: #111111;
+  --color-taupe: #777067;
+  --color-champagne: #B69A68;
+  --color-champagne-light: #D6C2A0;
+  --color-hairline: #E5DBCF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F7F1E9;
+    color: #111111;
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle editorial reveal */
+@keyframes eloraFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.elora-reveal {
+  animation: eloraFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Custom scrollbar hiding for horizontal mobile lookbook strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .elora-reveal {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

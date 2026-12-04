@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EYEFY — Screen-Based Refractive Power Estimation (Research Prototype)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            clinical: {
+              950: '#0B0B0B',
+              900: '#111111',
+              800: '#1C1A17',
+              700: '#2E2A24',
+              600: '#4A443B',
+              teal: '#B69A68',
+              cyan: '#D6C2A0',
+              amber: '#9F8354',
+              rose: '#E11D48'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle grid & high-precision stimulus framing (Black, Cream & Golden Theme) */
+    body {
+      background-color: #F7F1E9;
+      color: #111111;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stimulus-aperture {
+      background: radial-gradient(circle at center, #FAF6F0 65%, #EFE8DE 100%);
+      box-shadow: inset 0 2px 12px rgba(17, 17, 17, 0.08), 0 10px 25px -5px rgba(17, 17, 17, 0.08);
+    }
+    .dark-aperture {
+      background: radial-gradient(circle at center, #141414 65%, #070707 100%);
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.65), 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+    }
+    input[type="range"] {
+      accent-color: #B69A68;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.05); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .animate-pulse-ring {
+      animation: pulseRing 2.2s infinite cubic-bezier(0.24, 0, 0.38, 1);
+    }
+  </style>
+</head>
+<body class="bg-[#F7F1E9] text-[#111111] selection:bg-[#D6C2A0]/40 selection:text-[#111111]">
+  <div id="eyefy-shell" class="flex flex-col">
+
+  <!-- TOP CLINICAL HEADER & RESEARCH DISCLAIMER -->
+  <header class="bg-[#111111] text-[#F7F1E9] border-b border-[#2E2A24] sticky top-0 z-40 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Custom SVG Optical Aperture Emblem -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#B69A68] to-[#9F8354] flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-6 h-6 text-[#111111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" stroke-opacity="0.45" />
+            <circle cx="12" cy="12" r="4.5" />
+            <path d="M12 3v2M12 19v2M3 12h2M19 12h2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[#F7F1E9]">EYEFY</h1>
+            <span class="px-2 py-0.5 text-[11px] font-mono uppercase tracking-wider bg-[#B69A68]/20 text-[#D6C2A0] border border-[#B69A68]/40 rounded-full">
+              Vision Science Prototype v0.1
+            </span>
+          </div>
+          <p class="text-xs text-[#D6C2A0]/80">Screen-Based Psychophysical Blur &amp; Refractive Power Estimation</p>
+        </div>
+      </div>
+
+      <!-- Quick Protocol Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <button id="btn-protocol-info" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1E1C19] hover:bg-[#2E2A24] text-[#F7F1E9] border border-[#3B352D] transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#D6C2A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Scientific Basis &amp; Limits
+        </button>
+        <button id="btn-reset-session" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1E1C19] hover:bg-rose-950/60 hover:text-rose-200 hover:border-rose-800 text-[#D6C2A0] border border-[#3B352D] transition">
+          Reset Session
+        </button>
+      </div>
+    </div>
+
+    <!-- Scientific Constraint Banner -->
+    <div class="bg-[#1C1710] border-t border-[#B69A68]/30 px-4 py-1.5 text-[11px] sm:text-xs text-[#EFE8DE]">
+      <div class="max-w-7xl mx-auto flex items-start sm:items-center gap-2">
+        <span class="font-mono font-semibold uppercase px-1.5 py-0.2 bg-[#B69A68]/25 text-[#D6C2A0] rounded shrink-0">Research Notice</span>
+        <p class="leading-snug text-[#F7F1E9]/90">
+          Digital screen blur (PSF convolution) modulates spatial frequency contrast on a fixed focal plane and is <strong>not optically equivalent</strong> to changing light vergence with trial lenses. Diopter estimates are uncalibrated experimental placeholders pending clinical validation.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- MULTI-STEP WIZARD STEPPER -->
+  <nav aria-label="Protocol Progress" class="bg-[#FAF6F0] border-b border-[#D8CEC0] shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <ol id="wizard-stepper" class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
+        <li>
+          <button data-step="0" class="step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#EFE8DE] border-[#B69A68] text-[#111111]">
+            <span class="w-7 h-7 rounded-lg bg-[#B69A68] text-[#111111] font-mono text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">Display &amp; Distance</div>
+              <div class="text-[11px] text-[#5C544B] truncate" id="nav-cal-summary">PPI &amp; Viewing Geometry</div>
+            </div>
+          </button>
+        </li>
+        <li>
+          <button data-step="1" class="step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#FAF6F0] border-[#D8CEC0] text-[#5C544B] hover:bg-[#EFE8DE]/60">
+            <span class="w-7 h-7 rounded-lg bg-[#E5DBCF] text-[#5C544B] font-mono text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">Right Eye (OD)</div>
+              <div class="text-[11px] text-[#777067] truncate" id="nav-od-summary">Occlude Left Eye</div>
+            </div>
+          </button>
+        </li>
+        <li>
+          <button data-step="2" class="step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#FAF6F0] border-[#D8CEC0] text-[#5C544B] hover:bg-[#EFE8DE]/60">
+            <span class="w-7 h-7 rounded-lg bg-[#E5DBCF] text-[#5C544B] font-mono text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">Left Eye (OS)</div>
+              <div class="text-[11px] text-[#777067] truncate" id="nav-os-summary">Occlude Right Eye</div>
+            </div>
+          </button>
+        </li>
+        <li>
+          <button data-step="3" class="step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#FAF6F0] border-[#D8CEC0] text-[#5C544B] hover:bg-[#EFE8DE]/60">
+            <span class="w-7 h-7 rounded-lg bg-[#E5DBCF] text-[#5C544B] font-mono text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">Diopter Results</div>
+              <div class="text-[11px] text-[#777067] truncate" id="nav-rep-summary">SPH · CYL · SE · Export</div>
+            </div>
+          </button>
+        </li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- MAIN WORKSPACE CONTAINER -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+
+    <!-- ===================================================================== -->
+    <!-- STEP 1: DISPLAY & VIEWING DISTANCE CALIBRATION                        -->
+    <!-- ===================================================================== -->
+    <section id="view-calibration" class="space-y-6">
+      <div class="bg-[#FAF6F0] rounded-2xl border border-[#D8CEC0] shadow-sm p-5 sm:p-7">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E5DBCF]">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-[#9F8354] font-semibold">Module 01 · Angular Metrology</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-[#111111] mt-0.5">Physical Screen &amp; Viewing Distance Calibration</h2>
+            <p class="text-sm text-[#5C544B] mt-1">
+              To express digital blur kernels in true visual angles (<strong>arcminutes</strong>) rather than arbitrary CSS pixels, we first establish your screen's pixel pitch and viewing distance.
+            </p>
+          </div>
+          <div class="bg-[#111111] text-[#F7F1E9] rounded-xl px-4 py-3 font-mono text-xs shrink-0 flex items-center gap-4 border border-[#2E2A24]">
+            <div>
+              <div class="text-[#A89E90] text-[10px] uppercase">Effective PPI</div>
+              <div class="text-lg font-bold text-[#D6C2A0]" id="cal-readout-ppi">96.0 px/in</div>
+            </div>
+            <div class="h-8 w-px bg-[#2E2A24]"></div>
+            <div>
+              <div class="text-[#A89E90] text-[10px] uppercase">Angular Scale</div>
+              <div class="text-lg font-bold text-[#B69A68]" id="cal-readout-px-deg">41.9 px/deg</div>
+            </div>
+            <div class="h-8 w-px bg-[#2E2A24]"></div>
+            <div>
+              <div class="text-[#A89E90] text-[10px] uppercase">1 Arcmin</div>
+              <div class="text-lg font-bold text-[#F7F1E9]" id="cal-readout-px-arcmin">0.70 px</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+          <!-- Left Column: ISO/IEC 7810 ID-1 Card Calibrator -->
+          <div class="lg:col-span-7 bg-[#EFE8DE]/75 rounded-xl p-5 border border-[#D8CEC0] flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="text-sm font-bold text-[#111111] flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-[#B69A68] text-[#111111] text-xs flex items-center justify-center font-mono font-bold">A</span>
+                  Physical Card Reference (ISO/IEC 7810 ID-1: 85.60 × 53.98 mm)
+                </h3>
+                <span class="text-xs font-mono text-[#5C544B]" id="cal-card-px-width">324 px</span>
+              </div>
+              <p class="text-xs text-[#5C544B] mb-4">
+                Place any standard credit card, debit card, or driver's license flat against your screen. Adjust the slider until the digital card frame matches the exact physical width of your card.
+              </p>
+
+              <!-- Interactive Card Stage -->
+              <div class="bg-[#FAF6F0] border border-dashed border-[#C7B9A5] rounded-xl p-6 flex flex-col items-center justify-center min-h-[240px] overflow-x-auto">
+                <div id="reference-card-box" style="width: 324px; height: 204px;" class="rounded-xl bg-gradient-to-br from-[#111111] via-[#1C1A17] to-[#3B301E] text-[#F7F1E9] p-4 shadow-lg border border-[#B69A68]/40 flex flex-col justify-between relative select-none transition-none">
+                  <div class="flex justify-between items-start">
+                    <div class="w-9 h-7 rounded bg-[#D6C2A0]/90 border border-[#F7F1E9]/40 grid grid-cols-2 gap-0.5 p-1">
+                      <div class="border border-[#7A6238]/50 rounded-xs"></div>
+                      <div class="border border-[#7A6238]/50 rounded-xs"></div>
+                      <div class="border border-[#7A6238]/50 rounded-xs"></div>
+                      <div class="border border-[#7A6238]/50 rounded-xs"></div>
+                    </div>
+                    <span class="font-mono text-[10px] tracking-widest text-[#D6C2A0] uppercase">85.60 mm Reference</span>
+                  </div>
+                  <div class="my-auto text-center">
+                    <div class="text-[11px] font-mono text-[#EFE8DE]">◀ Align Left &amp; Right Edges ▶</div>
+                  </div>
+                  <div class="flex justify-between items-end text-[10px] font-mono text-[#D6C2A0]/75">
+                    <span>EYEFY METROLOGY</span>
+                    <span id="card-aspect-label">53.98 mm H</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slider + Fine Controls -->
+            <div class="mt-4 space-y-2">
+              <div class="flex items-center gap-3">
+                <button id="btn-ppi-dec" type="button" class="px-3 py-1.5 rounded-lg bg-[#FAF6F0] border border-[#D8CEC0] hover:bg-[#E5DBCF] font-mono text-sm font-bold text-[#111111]" aria-label="Decrease card width">−</button>
+                <input id="slider-card-width" type="range" min="180" max="680" value="324" step="1" class="w-full cursor-pointer" />
+                <button id="btn-ppi-inc" type="button" class="px-3 py-1.5 rounded-lg bg-[#FAF6F0] border border-[#D8CEC0] hover:bg-[#E5DBCF] font-mono text-sm font-bold text-[#111111]" aria-label="Increase card width">+</button>
+              </div>
+              <div class="flex justify-between text-[11px] text-[#5C544B] font-mono">
+                <span>Browser DPR: <strong id="cal-dpr-val">1.0x</strong></span>
+                <span>100% Browser Zoom Recommended</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Viewing Distance & Experimental Protocol Parameters -->
+          <div class="lg:col-span-5 space-y-4 flex flex-col justify-between">
+            <div class="bg-[#EFE8DE]/75 rounded-xl p-5 border border-[#D8CEC0] space-y-4">
+              <h3 class="text-sm font-bold text-[#111111] flex items-center gap-2">
+                <span class="w-5 h-5 rounded-full bg-[#B69A68] text-[#111111] text-xs flex items-center justify-center font-mono font-bold">B</span>
+                Viewing Distance &amp; Experimental Protocol
+              </h3>
+
+              <!-- Distance Selector -->
+              <div>
+                <label class="block text-xs font-semibold text-[#2E2A24] mb-1.5">Controlled Viewing Distance (d)</label>
+                <div class="grid grid-cols-3 gap-2" id="distance-presets">
+                  <button type="button" data-dist="50" class="dist-btn py-2 px-3 rounded-lg border text-xs font-mono font-semibold bg-[#FAF6F0] border-[#D8CEC0] text-[#111111] hover:border-[#B69A68]">
+                    50 cm<span class="block text-[10px] font-sans font-normal text-[#5C544B]">Near / Laptop</span>
+                  </button>
+                  <button type="button" data-dist="65" class="dist-btn py-2 px-3 rounded-lg border text-xs font-mono font-semibold bg-[#B69A68] border-[#B69A68] text-[#111111] shadow-sm">
+                    65 cm<span class="block text-[10px] font-sans font-normal text-[#1C1A17]">Arm's Length</span>
+                  </button>
+                  <button type="button" data-dist="100" class="dist-btn py-2 px-3 rounded-lg border text-xs font-mono font-semibold bg-[#FAF6F0] border-[#D8CEC0] text-[#111111] hover:border-[#B69A68]">
+                    100 cm<span class="block text-[10px] font-sans font-normal text-[#5C544B]">Intermediate</span>
+                  </button>
+                </div>
+                <div class="mt-2.5 flex items-center gap-2">
+                  <span class="text-xs text-[#5C544B]">Custom (cm):</span>
+                  <input id="input-custom-dist" type="number" min="30" max="300" value="65" class="w-24 px-2.5 py-1 text-xs font-mono rounded-lg border border-[#D8CEC0] bg-[#FAF6F0] text-[#111111] focus:outline-none focus:border-[#B69A68]" />
+                  <span class="text-[11px] text-[#5C544B] font-mono" id="vergence-demand-label">Accomm. demand: 1.54 D</span>
+                </div>
+              </div>
+
+              <!-- Psychophysical Stimulus & Paradigm Selector -->
+              <div class="pt-2 border-t border-[#D8CEC0] space-y-3">
+                <div>
+                  <label for="select-stimulus-type" class="block text-xs font-semibold text-[#2E2A24] mb-1">Primary Psychophysical Target</label>
+                  <select id="select-stimulus-type" class="w-full px-3 py-2 text-xs rounded-lg border border-[#D8CEC0] bg-[#FAF6F0] text-[#111111] font-medium focus:outline-none focus:border-[#B69A68]">
+                    <option value="landolt">Landolt C (4-AFC Orientation · Precision Gap Resolution)</option>
+                    <option value="tumbling_e">Tumbling E (4-AFC Spatial Frequency Orientation)</option>
+                    <option value="vernier">Vernier Hyperacuity Target (Phase Offset Detection)</option>
+                    <option value="duochrome">Chromatic Red-Green Duochrome Balance (620nm / 535nm)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="select-blur-mode" class="block text-xs font-semibold text-[#2E2A24] mb-1">Digital Blur Modulation Paradigm</label>
+                  <select id="select-blur-mode" class="w-full px-3 py-2 text-xs rounded-lg border border-[#D8CEC0] bg-[#FAF6F0] text-[#111111] font-medium focus:outline-none focus:border-[#B69A68]">
+                    <option value="psf_threshold">Adaptive Gaussian PSF Blur Threshold (2-Down / 1-Up Staircase)</option>
+                    <option value="jnd_comparison">2-Interval Forced Choice (2-IFC: Condition A vs Condition B Clarity)</option>
+                    <option value="astigmatic_meridian">Directional Meridian Blur (Cylinder Axis Sensitivity Probe)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Pre-test Checklist -->
+              <div class="pt-2 border-t border-[#D8CEC0]">
+                <div class="text-xs font-semibold text-[#2E2A24] mb-1.5">Controlled Testing Conditions Checklist</div>
+                <ul class="space-y-1.5 text-xs text-[#5C544B]">
+                  <li class="flex items-center gap-2">
+                    <input id="chk-glare" type="checkbox" checked class="rounded accent-[#B69A68] text-[#B69A68] focus:ring-[#B69A68]" />
+                    <label for="chk-glare">Screen brightness at comfortable photopic level (~120–160 cd/m²), minimal glare.</label>
+                  </li>
+                  <li class="flex items-center gap-2">
+                    <input id="chk-correction" type="checkbox" checked class="rounded accent-[#B69A68] text-[#B69A68] focus:ring-[#B69A68]" />
+                    <label for="chk-correction">Testing uncorrected (bare eyes) or habitual correction noted in metadata.</label>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Proceed CTA -->
+            <div class="bg-[#111111] text-[#F7F1E9] rounded-xl p-4 flex items-center justify-between gap-4 border border-[#2E2A24]">
+              <div>
+                <div class="text-xs text-[#D6C2A0] font-semibold">Calibration Ready</div>
+                <div class="text-[11px] text-[#EFE8DE]/75">Next: Monocular Right Eye (OD) Assessment</div>
+              </div>
+              <button id="btn-start-od" type="button" class="px-5 py-2.5 rounded-xl bg-[#B69A68] hover:bg-[#D6C2A0] text-[#111111] font-bold text-xs sm:text-sm transition shadow-md shrink-0">
+                Begin Right Eye (OD) →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- STEP 2 & 3: MONOCULAR PSYCHOPHYSICAL TESTING STAGE (OD & OS)          -->
+    <!-- ===================================================================== -->
+    <section id="view-testing" class="hidden space-y-5">
+      <!-- Occlusion Prompt Banner -->
+      <div id="occlusion-banner" class="bg-[#111111] text-[#F7F1E9] rounded-2xl p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#2E2A24] shadow-sm">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-[#B69A68]/20 border border-[#D6C2A0]/40 flex items-center justify-center shrink-0 relative">
+            <span class="w-3 h-3 rounded-full bg-[#D6C2A0] animate-ping absolute"></span>
+            <span class="font-mono font-bold text-sm text-[#D6C2A0]" id="active-eye-badge">OD</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-bold text-[#F7F1E9]" id="active-eye-title">Right Eye (OD) — Monocular Blur Sensitivity</h2>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1E1C19] text-[#D6C2A0] border border-[#3B352D]" id="active-mode-tag">PSF Staircase</span>
+            </div>
+            <p class="text-xs text-[#EFE8DE]/80" id="occlusion-instruction">
+              Gently cover your <strong>LEFT EYE (OS)</strong> with your palm or an occluder without pressing on the eyeball. Keep both eyes open behind the cover.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-quick-recalibrate" type="button" class="px-3 py-1.5 rounded-lg bg-[#1E1C19] hover:bg-[#2E2A24] text-xs text-[#EFE8DE] border border-[#3B352D]">
+            Adjust Calibration
+          </button>
+          <button id="btn-skip-eye" type="button" class="px-3 py-1.5 rounded-lg bg-[#1E1C19] hover:bg-[#2E2A24] text-xs text-[#D6C2A0] border border-[#3B352D]" title="Complete current eye early with available trials">
+            Finish Eye Early
+          </button>
+        </div>
+      </div>
+
+      <!-- Testing Grid: Stimulus Viewport (Left/Center) + Real-Time Telemetry (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Interactive Stimulus Viewport -->
+        <div class="lg:col-span-8 bg-[#FAF6F0] rounded-2xl border border-[#D8CEC0] shadow-sm p-4 sm:p-6 flex flex-col items-center">
+          <!-- Top Trial Status Strip -->
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#E5DBCF] text-xs">
+            <div class="flex items-center gap-3">
+              <span class="font-mono font-semibold text-[#111111]">Trial <span id="trial-num-display">1</span> / <span id="trial-max-display">16</span></span>
+              <span class="text-[#C7B9A5]">|</span>
+              <span class="text-[#5C544B]">Reversals: <strong class="font-mono text-[#9F8354]" id="reversal-count-display">0</strong> / 6</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#5C544B]">
+                <input id="toggle-dark-aperture" type="checkbox" class="rounded accent-[#B69A68] text-[#B69A68]" />
+                <span>Scotopic / Dark Polarity</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- High-Precision HTML5 Canvas Aperture -->
+          <div id="aperture-wrapper" class="stimulus-aperture w-full max-w-[460px] aspect-square rounded-2xl border border-[#D8CEC0] flex items-center justify-center relative overflow-hidden">
+            <canvas id="stimulus-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Subtle Fixation Corner Reticles -->
+            <div class="pointer-events-none absolute inset-3 border border-[#9F8354]/25 rounded-xl"></div>
+            <div id="2ifc-badge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#111111]/90 text-[#F7F1E9] font-mono text-xs">
+              Interval A vs B
+            </div>
+            <div id="feedback-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute bottom-4 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-[#111111]/90 text-[#D6C2A0]">
+              Recorded
+            </div>
+          </div>
+
+          <!-- User Response Controls (Dynamic per Paradigm) -->
+          <div class="w-full max-w-[460px] mt-5">
+            <!-- Standard 4-AFC Direction Keypad (Landolt C / Tumbling E / Vernier) -->
+            <div id="controls-4afc" class="space-y-3">
+              <p class="text-center text-xs text-[#5C544B] font-medium" id="prompt-question-text">
+                Which direction is the opening / orientation facing? (Use Arrow Keys or tap below)
+              </p>
+              <div class="grid grid-cols-3 gap-2.5 max-w-[280px] mx-auto">
+                <div></div>
+                <button type="button" data-response="UP" class="resp-btn p-3.5 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] active:scale-95 border border-[#D8CEC0] font-bold text-[#111111] transition flex flex-col items-center justify-center shadow-xs">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+                  <span class="text-[10px] font-mono mt-0.5">UP</span>
+                </button>
+                <div></div>
+
+                <button type="button" data-response="LEFT" class="resp-btn p-3.5 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] active:scale-95 border border-[#D8CEC0] font-bold text-[#111111] transition flex flex-col items-center justify-center shadow-xs">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                  <span class="text-[10px] font-mono mt-0.5">LEFT</span>
+                </button>
+                <button type="button" data-response="UNRESOLVABLE" class="resp-btn p-3.5 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white active:scale-95 border border-rose-200 font-semibold text-rose-700 transition flex flex-col items-center justify-center shadow-xs" title="Shortcut: Spacebar">
+                  <span class="text-xs font-bold">BLURRY</span>
+                  <span class="text-[9px] font-mono mt-0.5">SPACE</span>
+                </button>
+                <button type="button" data-response="RIGHT" class="resp-btn p-3.5 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] active:scale-95 border border-[#D8CEC0] font-bold text-[#111111] transition flex flex-col items-center justify-center shadow-xs">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                  <span class="text-[10px] font-mono mt-0.5">RIGHT</span>
+                </button>
+
+                <div></div>
+                <button type="button" data-response="DOWN" class="resp-btn p-3.5 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] active:scale-95 border border-[#D8CEC0] font-bold text-[#111111] transition flex flex-col items-center justify-center shadow-xs">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                  <span class="text-[10px] font-mono mt-0.5">DOWN</span>
+                </button>
+                <div></div>
+              </div>
+            </div>
+
+            <!-- 2-IFC Comparison Controls (Condition A vs Condition B / Duochrome) -->
+            <div id="controls-2ifc" class="hidden space-y-3">
+              <p class="text-center text-xs text-[#5C544B] font-medium" id="prompt-2ifc-text">
+                Compare the two targets: Which condition appears sharper and higher contrast?
+              </p>
+              <div class="grid grid-cols-3 gap-3">
+                <button type="button" data-response="A" class="resp-btn py-3.5 px-4 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] border border-[#D8CEC0] font-bold text-sm text-[#111111] transition">
+                  Condition A<span class="block text-[10px] font-mono font-normal opacity-80">Left / Red [←]</span>
+                </button>
+                <button type="button" data-response="EQUAL" class="resp-btn py-3.5 px-4 rounded-xl bg-[#EFE8DE] hover:bg-[#9F8354] hover:text-[#FAF6F0] border border-[#B69A68] font-bold text-sm text-[#7A6238] transition">
+                  Equally Clear<span class="block text-[10px] font-mono font-normal opacity-80">JND Point [Space]</span>
+                </button>
+                <button type="button" data-response="B" class="resp-btn py-3.5 px-4 rounded-xl bg-[#EFE8DE] hover:bg-[#B69A68] hover:text-[#111111] border border-[#D8CEC0] font-bold text-sm text-[#111111] transition">
+                  Condition B<span class="block text-[10px] font-mono font-normal opacity-80">Right / Green [→]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Psychophysical Telemetry Sidebar -->
+        <aside class="lg:col-span-4 space-y-4">
+          <div class="bg-[#FAF6F0] rounded-2xl border border-[#D8CEC0] shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#E5DBCF] pb-3">
+              <h3 class="text-sm font-bold text-[#111111]">Real-Time Stimulus Telemetry</h3>
+              <span class="w-2 h-2 rounded-full bg-[#B69A68]"></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 font-mono">
+              <div class="bg-[#EFE8DE] p-3 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[10px] text-[#5C544B] uppercase">PSF Blur Radius (σ)</div>
+                <div class="text-base font-bold text-[#9F8354] mt-0.5" id="telem-blur-arcmin">4.50 arcmin</div>
+                <div class="text-[10px] text-[#777067]" id="telem-blur-px">3.15 px kernel</div>
+              </div>
+              <div class="bg-[#EFE8DE] p-3 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[10px] text-[#5C544B] uppercase">Cutoff Freq.</div>
+                <div class="text-base font-bold text-[#111111] mt-0.5" id="telem-spatial-freq">6.67 cpd</div>
+                <div class="text-[10px] text-[#777067]" id="telem-optotype-size">Gap: 5.0 arcmin</div>
+              </div>
+              <div class="bg-[#EFE8DE] p-3 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[10px] text-[#5C544B] uppercase">Step Size (Δ)</div>
+                <div class="text-sm font-semibold text-[#111111] mt-0.5" id="telem-step-size">1.40 arcmin</div>
+              </div>
+              <div class="bg-[#EFE8DE] p-3 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[10px] text-[#5C544B] uppercase">Meridian Axis</div>
+                <div class="text-sm font-semibold text-[#111111] mt-0.5" id="telem-axis">Isotropic (0°)</div>
+              </div>
+            </div>
+
+            <!-- Live Staircase Mini-Plot -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <span class="font-semibold text-[#2E2A24]">Adaptive Staircase Trajectory</span>
+                <span class="font-mono text-[11px] text-[#5C544B]">Blur (arcmin) vs Trial</span>
+              </div>
+              <div class="bg-[#0B0B0B] rounded-xl p-2 border border-[#2E2A24]">
+                <canvas id="live-staircase-canvas" class="w-full h-36 block"></canvas>
+              </div>
+            </div>
+
+            <!-- Recent Trial Log -->
+            <div>
+              <div class="text-xs font-semibold text-[#2E2A24] mb-1.5">Recent Trial Log</div>
+              <div id="live-trial-log" class="max-h-36 overflow-y-auto divide-y divide-[#E5DBCF] border border-[#D8CEC0] rounded-xl text-[11px] font-mono bg-[#EFE8DE]/60">
+                <div class="p-2.5 text-[#777067] text-center">Awaiting first response...</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- STEP 4: PSYCHOMETRIC ANALYSIS, ESTIMATION MODEL & DATA EXPORT         -->
+    <!-- ===================================================================== -->
+    <section id="view-report" class="hidden space-y-6">
+      <!-- Top Summary Header -->
+      <div class="bg-[#FAF6F0] rounded-2xl border border-[#D8CEC0] shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#E5DBCF]">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-[#9F8354] font-semibold">Module 04 · Psychometric &amp; Experimental Modeling</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-[#111111] mt-0.5">Estimated Refractive Eye Power (Diopters) &amp; Psychometric Report</h2>
+            <p class="text-xs sm:text-sm text-[#5C544B] mt-1">
+              Primary refractive power output in Diopters (0.25 D steps) with Sphere (SPH), Cylinder (CYL), Axis, and Spherical Equivalent (SE), derived from monocular Blur Threshold Index (BTI).
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-json" type="button" class="px-4 py-2 rounded-xl bg-[#111111] hover:bg-[#1E1C19] text-[#F7F1E9] text-xs font-semibold transition flex items-center gap-1.5">
+              <span>Export Research JSON</span>
+            </button>
+            <button id="btn-export-csv" type="button" class="px-4 py-2 rounded-xl bg-[#B69A68] hover:bg-[#D6C2A0] text-[#111111] text-xs font-semibold transition flex items-center gap-1.5">
+              <span>Export Trial CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Prominent Experimental Research Disclaimer Banner -->
+        <div class="mt-5 rounded-xl bg-[#EFE8DE] border border-[#B69A68]/60 p-3.5 text-xs text-[#111111] flex items-start gap-3">
+          <span class="px-2 py-0.5 rounded bg-[#B69A68] text-[#111111] font-mono text-[10px] font-bold uppercase shrink-0 mt-0.5">
+            Experimental Research Output
+          </span>
+          <p class="leading-relaxed text-[#2E2A24]">
+            Digital screen blur modulates spatial frequency contrast on a fixed focal plane and is <strong>not optically equivalent</strong> to changing light vergence with trial lenses. The Diopter (D) estimates below are experimental psychometric projections pending clinical calibration and are not a medical prescription.
+          </p>
+        </div>
+
+        <!-- Prescription-Style Refractive Power Summary Table (OD & OS) -->
+        <div class="mt-6 rounded-2xl bg-[#0B0B0B] text-[#F7F1E9] border border-[#2E2A24] overflow-hidden shadow-lg">
+          <div class="px-5 py-3.5 bg-[#111111] border-b border-[#2E2A24] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#D6C2A0]"></span>
+              <h3 class="text-xs sm:text-sm font-bold tracking-wide uppercase font-mono text-[#D6C2A0]">
+                Preliminary Refractive Power Summary (Diopters · 0.25 D Increments)
+              </h3>
+            </div>
+            <span class="text-[11px] font-mono text-[#A89E90]" id="rx-viewing-meta">Viewing Distance: 65 cm (1.54 D Demand)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#2E2A24] text-xs sm:text-sm font-mono">
+              <thead class="bg-[#161412] text-[#A89E90] text-[11px] uppercase">
+                <tr>
+                  <th class="px-5 py-3 text-left">Eye</th>
+                  <th class="px-4 py-3 text-right">Sphere (SPH)</th>
+                  <th class="px-4 py-3 text-right">Cylinder (CYL)</th>
+                  <th class="px-4 py-3 text-right">Axis</th>
+                  <th class="px-4 py-3 text-right text-[#D6C2A0]">Spherical Eq. (SE)</th>
+                  <th class="px-4 py-3 text-right">Measured BTI</th>
+                  <th class="px-5 py-3 text-right">Refractive Classification</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#2E2A24]">
+                <tr class="hover:bg-[#1C1A17] transition">
+                  <td class="px-5 py-4 font-bold text-[#F7F1E9] flex items-center gap-2.5">
+                    <span class="px-2 py-0.5 rounded bg-[#D6C2A0]/20 text-[#D6C2A0] border border-[#D6C2A0]/35 text-xs">OD</span>
+                    <span>Right Eye</span>
+                  </td>
+                  <td class="px-4 py-4 text-right text-base sm:text-lg font-bold text-[#F7F1E9]" id="rx-od-sph">— D</td>
+                  <td class="px-4 py-4 text-right text-[#EFE8DE]" id="rx-od-cyl">0.00 D</td>
+                  <td class="px-4 py-4 text-right text-[#D6C2A0]/80" id="rx-od-axis">180°</td>
+                  <td class="px-4 py-4 text-right text-base sm:text-lg font-bold text-[#D6C2A0]" id="rx-od-se">— D</td>
+                  <td class="px-4 py-4 text-right text-[#EFE8DE]" id="rx-od-bti">— arcmin</td>
+                  <td class="px-5 py-4 text-right">
+                    <span id="rx-od-class" class="px-2.5 py-1 rounded-full text-[11px] bg-[#1C1A17] text-[#D6C2A0] border border-[#3B352D]">Awaiting Data</span>
+                  </td>
+                </tr>
+                <tr class="hover:bg-[#1C1A17] transition">
+                  <td class="px-5 py-4 font-bold text-[#F7F1E9] flex items-center gap-2.5">
+                    <span class="px-2 py-0.5 rounded bg-[#B69A68]/20 text-[#B69A68] border border-[#B69A68]/35 text-xs">OS</span>
+                    <span>Left Eye</span>
+                  </td>
+                  <td class="px-4 py-4 text-right text-base sm:text-lg font-bold text-[#F7F1E9]" id="rx-os-sph">— D</td>
+                  <td class="px-4 py-4 text-right text-[#EFE8DE]" id="rx-os-cyl">0.00 D</td>
+                  <td class="px-4 py-4 text-right text-[#D6C2A0]/80" id="rx-os-axis">180°</td>
+                  <td class="px-4 py-4 text-right text-base sm:text-lg font-bold text-[#B69A68]" id="rx-os-se">— D</td>
+                  <td class="px-4 py-4 text-right text-[#EFE8DE]" id="rx-os-bti">— arcmin</td>
+                  <td class="px-5 py-4 text-right">
+                    <span id="rx-os-class" class="px-2.5 py-1 rounded-full text-[11px] bg-[#1C1A17] text-[#B69A68] border border-[#3B352D]">Awaiting Data</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- OD vs OS Headline Diopter Result Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <!-- Right Eye (OD) Card -->
+          <div class="rounded-2xl border border-[#D8CEC0] bg-[#EFE8DE]/75 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F7F1E9] font-mono text-xs font-bold">OD</span>
+                <h3 class="font-bold text-[#111111]">Right Eye Refractive Estimate</h3>
+              </div>
+              <span id="od-status-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#D6C2A0]/40 text-[#111111]">Completed</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <!-- Primary Headline Diopter Output -->
+              <div class="bg-[#111111] text-[#F7F1E9] p-3.5 rounded-xl border border-[#2E2A24] shadow-xs">
+                <div class="text-[11px] text-[#D6C2A0] font-semibold flex items-center justify-between gap-1">
+                  <span>Estimated Power (SE)</span>
+                  <span title="Experimental model output rounded to 0.25 D" class="cursor-help text-[#B69A68]">ⓘ</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-mono font-bold text-[#F7F1E9] mt-1" id="od-diopter-val">— D</div>
+                <div class="text-[11px] text-[#D6C2A0]/85 font-mono mt-1" id="od-rx-breakdown">SPH — / CYL — × —°</div>
+              </div>
+
+              <!-- Secondary Underlying Blur Threshold Index -->
+              <div class="bg-[#FAF6F0] p-3.5 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[11px] text-[#5C544B] font-medium">Blur Threshold Index (BTI)</div>
+                <div class="text-xl font-mono font-bold text-[#9F8354] mt-1" id="od-bti-val">— arcmin</div>
+                <div class="text-[11px] text-[#777067] font-mono mt-0.5" id="od-bti-sd">SD: ±— arcmin</div>
+                <div class="text-[11px] font-semibold text-[#111111] mt-1" id="od-class-label">Class: —</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs bg-[#FAF6F0] p-2.5 rounded-xl border border-[#D8CEC0]">
+              <div>
+                <div class="text-[10px] text-[#777067]">Trials</div>
+                <div class="font-bold text-[#111111]" id="od-trials-count">0</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-[#777067]">Reversals</div>
+                <div class="font-bold text-[#111111]" id="od-reversals-count">0</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-[#777067]">Mean RT</div>
+                <div class="font-bold text-[#111111]" id="od-mean-rt">— ms</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Left Eye (OS) Card -->
+          <div class="rounded-2xl border border-[#D8CEC0] bg-[#EFE8DE]/75 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg bg-[#B69A68] text-[#111111] font-mono text-xs font-bold">OS</span>
+                <h3 class="font-bold text-[#111111]">Left Eye Refractive Estimate</h3>
+              </div>
+              <span id="os-status-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#D6C2A0]/40 text-[#111111]">Completed</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <!-- Primary Headline Diopter Output -->
+              <div class="bg-[#111111] text-[#F7F1E9] p-3.5 rounded-xl border border-[#2E2A24] shadow-xs">
+                <div class="text-[11px] text-[#B69A68] font-semibold flex items-center justify-between gap-1">
+                  <span>Estimated Power (SE)</span>
+                  <span title="Experimental model output rounded to 0.25 D" class="cursor-help text-[#D6C2A0]">ⓘ</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-mono font-bold text-[#F7F1E9] mt-1" id="os-diopter-val">— D</div>
+                <div class="text-[11px] text-[#D6C2A0]/85 font-mono mt-1" id="os-rx-breakdown">SPH — / CYL — × —°</div>
+              </div>
+
+              <!-- Secondary Underlying Blur Threshold Index -->
+              <div class="bg-[#FAF6F0] p-3.5 rounded-xl border border-[#D8CEC0]">
+                <div class="text-[11px] text-[#5C544B] font-medium">Blur Threshold Index (BTI)</div>
+                <div class="text-xl font-mono font-bold text-[#9F8354] mt-1" id="os-bti-val">— arcmin</div>
+                <div class="text-[11px] text-[#777067] font-mono mt-0.5" id="os-bti-sd">SD: ±— arcmin</div>
+                <div class="text-[11px] font-semibold text-[#111111] mt-1" id="os-class-label">Class: —</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs bg-[#FAF6F0] p-2.5 rounded-xl border border-[#D8CEC0]">
+              <div>
+                <div class="text-[10px] text-[#777067]">Trials</div>
+                <div class="font-bold text-[#111111]" id="os-trials-count">0</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-[#777067]">Reversals</div>
+                <div class="font-bold text-[#111111]" id="os-reversals-count">0</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-[#777067]">Mean RT</div>
+                <div class="font-bold text-[#111111]" id="os-mean-rt">— ms</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparative Psychometric Chart + Pluggable Regression Model Sandbox -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+          <div class="lg:col-span-7 bg-[#0B0B0B] rounded-2xl p-5 text-[#F7F1E9] border border-[#2E2A24]">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h4 class="text-sm font-bold text-[#F7F1E9]">Binocular Psychophysical Staircase Comparison</h4>
+                <p class="text-[11px] text-[#A89E90]">PSF Blur Radius (arcmin) across sequential trials · Reversal points circled</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs font-mono">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D6C2A0] inline-block"></span>OD</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#B69A68] inline-block"></span>OS</span>
+              </div>
+            </div>
+            <canvas id="report-comparison-canvas" class="w-full h-56 block"></canvas>
+          </div>
+
+          <!-- Future Refractive-Estimation Model Architecture Inspector -->
+          <div class="lg:col-span-5 bg-[#EFE8DE]/75 rounded-2xl p-5 border border-[#D8CEC0] space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-[#111111]">Pluggable Refractive Model Inspector</h4>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#D6C2A0]/50 text-[#111111] font-semibold">UNVALIDATED</span>
+            </div>
+            <p class="text-xs text-[#5C544B] leading-relaxed">
+              In clinical validation studies, measured <strong>BTI</strong> (arcmin), viewing distance d, meridian asymmetry, and duochrome cues are regressed against gold-standard refraction (SE in Diopters):
+            </p>
+            <div class="bg-[#FAF6F0] p-3 rounded-xl border border-[#D8CEC0] font-mono text-[11px] text-[#111111]">
+              SE_est (D) = β₀ + β₁ · (BTI_baseline − BTI_obs) + β₂ · (1 / d_meters)
+            </div>
+
+            <!-- Interactive Research Calibration Weights -->
+            <div class="space-y-2 pt-1 text-xs">
+              <div class="flex justify-between items-center">
+                <label for="param-b0" class="font-mono text-[#2E2A24]">Intercept β₀ (D):</label>
+                <input id="param-b0" type="number" step="0.05" value="0.00" class="w-24 px-2 py-1 rounded border border-[#D8CEC0] font-mono text-right bg-[#FAF6F0] text-[#111111]" />
+              </div>
+              <div class="flex justify-between items-center">
+                <label for="param-b1" class="font-mono text-[#2E2A24]">Blur Slope β₁ (D/arcmin):</label>
+                <input id="param-b1" type="number" step="0.05" value="-0.35" class="w-24 px-2 py-1 rounded border border-[#D8CEC0] font-mono text-right bg-[#FAF6F0] text-[#111111]" />
+              </div>
+              <div class="flex justify-between items-center">
+                <label for="param-ref-bti" class="font-mono text-[#2E2A24]">Emmetropic Ref. BTI (arcmin):</label>
+                <input id="param-ref-bti" type="number" step="0.25" value="4.50" class="w-24 px-2 py-1 rounded border border-[#D8CEC0] font-mono text-right bg-[#FAF6F0] text-[#111111]" />
+              </div>
+            </div>
+            <p class="text-[11px] text-[#777067] italic">
+              Adjusting these parameters updates the Diopter output live to test regression hypotheses without altering raw trial data.
+            </p>
+          </div>
+        </div>
+
+        <!-- Full Trial-by-Trial Data Table -->
+        <div class="mt-6">
+          <h4 class="text-sm font-bold text-[#111111] mb-2">Complete Trial-by-Trial Psychophysical Dataset</h4>
+          <div class="overflow-x-auto border border-[#D8CEC0] rounded-xl max-h-64">
+            <table class="min-w-full divide-y divide-[#D8CEC0] text-xs font-mono">
+              <thead class="bg-[#EFE8DE] text-[#111111] sticky top-0">
+                <tr>
+                  <th class="px-3 py-2 text-left">Eye</th>
+                  <th class="px-3 py-2 text-left">Trial</th>
+                  <th class="px-3 py-2 text-left">Target</th>
+                  <th class="px-3 py-2 text-right">Blur (arcmin)</th>
+                  <th class="px-3 py-2 text-right">Cutoff (cpd)</th>
+                  <th class="px-3 py-2 text-left">Shown</th>
+                  <th class="px-3 py-2 text-left">Response</th>
+                  <th class="px-3 py-2 text-center">Correct</th>
+                  <th class="px-3 py-2 text-center">Reversal</th>
+                  <th class="px-3 py-2 text-right">RT (ms)</th>
+                </tr>
+              </thead>
+              <tbody id="report-table-body" class="divide-y divide-[#E5DBCF] bg-[#FAF6F0]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: SCIENTIFIC BASIS & OPTICAL CONSTRAINTS -->
+  <div id="modal-science" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[#D8CEC0] space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4 border-b border-[#E5DBCF] pb-3">
+        <div>
+          <span class="text-xs font-mono uppercase text-[#9F8354] font-bold">Scientific Architecture Note</span>
+          <h3 class="text-lg font-bold text-[#111111]">Why Screen-Based Blur Differs from Optical Trial Lenses</h3>
+        </div>
+        <button id="btn-close-modal" type="button" class="p-1.5 rounded-lg text-[#777067] hover:text-[#111111] hover:bg-[#EFE8DE] font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-[#2E2A24] leading-relaxed">
+        <p>
+          <strong>1. Optical Vergence vs. Digital Convolution:</strong> A physical trial lens alters the wavefront vergence of light entering the pupil, shifting the focal plane relative to the retina. A flat digital display emits light from a fixed distance d; applying a Gaussian Point Spread Function (PSF) pre-filters high spatial frequencies on the screen itself rather than changing wavefront curvature.
+        </p>
+        <p>
+          <strong>2. Research Hypothesis:</strong> An eye with uncorrected refractive error already experiences an intrinsic retinal blur PSF (PSF_eye). When viewing a digitally blurred target (PSF_screen), the combined retinal image approximates I_retinal = I_0 * PSF_screen * PSF_eye. By measuring the Just Noticeable Difference (JND) and resolution threshold across controlled spatial frequencies and angular blur radii, EYEFY investigates whether behavioral sensitivity curves correlate with underlying refractive error.
+        </p>
+        <p>
+          <strong>3. Clinical Calibration Requirement:</strong> Converting a behavioral <em>Blur Threshold Index (BTI, in arcminutes)</em> into diopters requires empirical calibration against cycloplegic or manifest refraction across a representative cohort. All diopter values shown in v0.1 are strictly placeholder projections.
+        </p>
+      </div>
+      <div class="pt-2 flex justify-end">
+        <button id="btn-close-modal-footer" type="button" class="px-4 py-2 rounded-xl bg-[#111111] text-[#F7F1E9] text-xs font-semibold hover:bg-[#2E2A24]">
+          Acknowledge &amp; Return
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#FAF6F0] border-t border-[#D8CEC0] py-3.5 px-4 sm:px-6 lg:px-8 text-xs text-[#5C544B]">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>
+        <strong class="text-[#111111]">EYEFY Research Prototype</strong> · Modular Psychophysical Testing Framework (Calibration · PSF Stimulus · Adaptive Staircase · Diopter Estimation Model)
+      </div>
+      <div class="font-mono text-[11px]">
+        Not a certified medical device · Experimental research use only
+      </div>
+    </div>
+  </footer>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODULAR ES6 JAVASCRIPT ARCHITECTURE                                     -->
+  <!-- ======================================================================= -->
+  <script type="module">
+    /**
+     * =========================================================================
+     * MODULE 1: CalibrationModule
+     * Handles physical display metrology (ISO/IEC 7810 ID-1 card reference),
+     * viewing distance geometry, and visual angle conversions (arcmin <-> px).
+     * =========================================================================
+     */
+    class CalibrationModule {
+      constructor() {
+        this.CARD_WIDTH_MM = 85.60;
+        this.CARD_HEIGHT_MM = 53.98;
+        this.MM_PER_INCH = 25.4;
+
+        this.cardWidthPx = 324;
+        this.viewingDistanceCm = 65;
+        this.stimulusType = 'landolt';
+        this.blurMode = 'psf_threshold';
+      }
+
+      setCardWidthPx(px) {
+        this.cardWidthPx = Math.max(150, Math.min(800, Number(px)));
+      }
+
+      setViewingDistanceCm(cm) {
+        this.viewingDistanceCm = Math.max(25, Math.min(400, Number(cm)));
+      }
+
+      getPPI() {
+        return (this.cardWidthPx / this.CARD_WIDTH_MM) * this.MM_PER_INCH;
+      }
+
+      getPixelPitchMm() {
+        return this.CARD_WIDTH_MM / this.cardWidthPx;
+      }
+
+      getPixelsPerDegree() {
+        const dMm = this.viewingDistanceCm * 10;
+        const mmPerDegree = 2 * dMm * Math.tan((Math.PI / 180) * 0.5);
+        return mmPerDegree / this.getPixelPitchMm();
+      }
+
+      getPixelsPerArcmin() {
+        return this.getPixelsPerDegree() / 60;
+      }
+
+      arcminToPx(arcmin) {
+        return arcmin * this.getPixelsPerArcmin();
+      }
+
+      pxToArcmin(px) {
+        return px / this.getPixelsPerArcmin();
+      }
+
+      getAccommodativeDemandD() {
+        return 100 / this.viewingDistanceCm;
+      }
+
+      getSummary() {
+        return {
+          cardWidthPx: this.cardWidthPx,
+          effectivePPI: Number(this.getPPI().toFixed(2)),
+          pixelPitchMm: Number(this.getPixelPitchMm().toFixed(4)),
+          viewingDistanceCm: this.viewingDistanceCm,
+          accommodativeDemandD: Number(this.getAccommodativeDemandD().toFixed(2)),
+          pixelsPerDegree: Number(this.getPixelsPerDegree().toFixed(2)),
+          pixelsPerArcmin: Number(this.getPixelsPerArcmin().toFixed(4)),
+          devicePixelRatio: window.devicePixelRatio || 1,
+          stimulusType: this.stimulusType,
+          blurMode: this.blurMode
+        };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 2: StimulusRenderer
+     * =========================================================================
+     */
+    class StimulusRenderer {
+      constructor(canvas, calibrationModule) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.cal = calibrationModule;
+        this.darkPolarity = false;
+
+        this.offscreen = document.createElement('canvas');
+        this.offCtx = this.offscreen.getContext('2d');
+      }
+
+      resize() {
+        const rect = this.canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(240, Math.floor(rect.width * dpr));
+        const height = Math.max(240, Math.floor(rect.height * dpr));
+        if (this.canvas.width !== width || this.canvas.height !== height) {
+          this.canvas.width = width;
+          this.canvas.height = height;
+          this.offscreen.width = width;
+          this.offscreen.height = height;
+        }
+      }
+
+      render(params) {
+        this.resize();
+        const { width, height } = this.canvas;
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = this.ctx;
+
+        ctx.save();
+        ctx.clearRect(0, 0, width, height);
+
+        const fgColor = this.darkPolarity ? '#FAF6F0' : '#111111';
+        const subColor = this.darkPolarity ? '#D6C2A0' : '#5C544B';
+
+        const blurPx = Math.max(0, this.cal.arcminToPx(params.blurArcmin) * dpr);
+        const gapPx = Math.max(2 * dpr, this.cal.arcminToPx(params.gapArcmin) * dpr);
+
+        if (params.blurMode === 'jnd_comparison' || params.type === 'duochrome') {
+          const leftCenter = { x: width * 0.28, y: height * 0.52 };
+          const rightCenter = { x: width * 0.72, y: height * 0.52 };
+
+          const blurA = params.blurA_Px !== undefined
+            ? params.blurA_Px
+            : Math.max(0, this.cal.arcminToPx(params.blurArcminA) * dpr);
+          const blurB = params.blurB_Px !== undefined
+            ? params.blurB_Px
+            : Math.max(0, this.cal.arcminToPx(params.blurArcminB) * dpr);
+
+          if (params.type === 'duochrome') {
+            ctx.fillStyle = '#DC2626';
+            ctx.fillRect(width * 0.06, height * 0.18, width * 0.41, height * 0.68);
+            ctx.fillStyle = '#16A34A';
+            ctx.fillRect(width * 0.53, height * 0.18, width * 0.41, height * 0.68);
+
+            this._drawBlurredOptotype(params.type, leftCenter.x, leftCenter.y, gapPx * 0.85, 'UP', blurA, '#111111', 0);
+            this._drawBlurredOptotype(params.type, rightCenter.x, rightCenter.y, gapPx * 0.85, 'UP', blurB, '#111111', 0);
+          } else {
+            this._drawBlurredOptotype(params.type, leftCenter.x, leftCenter.y, gapPx * 0.85, params.orientationA || 'RIGHT', blurA, fgColor, 0);
+            this._drawBlurredOptotype(params.type, rightCenter.x, rightCenter.y, gapPx * 0.85, params.orientationB || 'LEFT', blurB, fgColor, 0);
+          }
+
+          ctx.fillStyle = subColor;
+          ctx.font = `600 ${Math.round(13 * dpr)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText('CONDITION A', leftCenter.x, height * 0.13);
+          ctx.fillText('CONDITION B', rightCenter.x, height * 0.13);
+        } else {
+          const cx = width * 0.5;
+          const cy = height * 0.5;
+          const axis = params.blurMode === 'astigmatic_meridian' ? params.axisDeg : 0;
+
+          this._drawBlurredOptotype(
+            params.type,
+            cx,
+            cy,
+            gapPx,
+            params.orientation,
+            blurPx,
+            fgColor,
+            axis
+          );
+        }
+
+        ctx.restore();
+      }
+
+      _drawBlurredOptotype(type, cx, cy, gapPx, orientation, blurPx, color, axisDeg) {
+        const octx = this.offCtx;
+        const { width, height } = this.offscreen;
+
+        octx.save();
+        octx.clearRect(0, 0, width, height);
+        octx.translate(cx, cy);
+
+        const angleMap = {
+          RIGHT: 0,
+          DOWN: Math.PI / 2,
+          LEFT: Math.PI,
+          UP: -Math.PI / 2
+        };
+        octx.rotate(angleMap[orientation] || 0);
+
+        octx.fillStyle = color;
+        octx.strokeStyle = color;
+
+        if (type === 'landolt' || type === 'duochrome') {
+          const stroke = gapPx;
+          const radius = stroke * 2.0;
+          const gapAngle = 2 * Math.asin(Math.min(0.95, (gapPx * 0.5) / radius));
+
+          octx.lineWidth = stroke;
+          octx.lineCap = 'butt';
+          octx.beginPath();
+          octx.arc(0, 0, radius, gapAngle / 2, Math.PI * 2 - gapAngle / 2);
+          octx.stroke();
+        } else if (type === 'tumbling_e') {
+          const u = gapPx;
+          const half = 2.5 * u;
+          octx.fillRect(-half, -half, u, 5 * u);
+          octx.fillRect(-half, -half, 5 * u, u);
+          octx.fillRect(-half, -0.5 * u, 4 * u, u);
+          octx.fillRect(-half, half - u, 5 * u, u);
+        } else if (type === 'vernier') {
+          const barW = Math.max(3, gapPx * 0.55);
+          const barH = gapPx * 3.8;
+          const vGap = gapPx * 0.65;
+          const offset = gapPx * 0.55;
+
+          octx.fillRect(-barW / 2, -vGap / 2 - barH, barW, barH);
+          octx.fillRect(-barW / 2 + offset, vGap / 2, barW, barH);
+        }
+
+        octx.restore();
+
+        const ctx = this.ctx;
+        ctx.save();
+
+        if (axisDeg > 0 && blurPx > 0.5) {
+          const rad = (axisDeg * Math.PI) / 180;
+          const samples = 9;
+          ctx.globalAlpha = 1 / samples;
+          ctx.filter = `blur(${(blurPx * 0.35).toFixed(2)}px)`;
+          for (let i = 0; i < samples; i++) {
+            const t = (i / (samples - 1) - 0.5) * 2.2 * blurPx;
+            const dx = Math.cos(rad) * t;
+            const dy = Math.sin(rad) * t;
+            ctx.drawImage(this.offscreen, dx, dy);
+          }
+        } else {
+          if (blurPx > 0.15) {
+            ctx.filter = `blur(${blurPx.toFixed(2)}px)`;
+          }
+          ctx.drawImage(this.offscreen, 0, 0);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 3: AdaptiveEngine
+     * =========================================================================
+     */
+    class AdaptiveEngine {
+      constructor(options = {}) {
+        this.maxTrials = options.maxTrials || 16;
+        this.targetReversals = options.targetReversals || 6;
+        this.initialBlurArcmin = options.initialBlurArcmin || 4.5;
+        this.minBlurArcmin = 0.25;
+        this.maxBlurArcmin = 18.0;
+        this.initialStepArcmin = 1.4;
+        this.minStepArcmin = 0.25;
+
+        this.reset();
+      }
+
+      reset() {
+        this.trials = [];
+        this.currentBlurArcmin = this.initialBlurArcmin;
+        this.stepSizeArcmin = this.initialStepArcmin;
+        this.consecutiveCorrect = 0;
+        this.lastDirection = null;
+        this.reversals = [];
+        this.currentAxisDeg = 0;
+      }
+
+      isComplete() {
+        return (
+          this.trials.length >= this.maxTrials ||
+          this.reversals.length >= this.targetReversals
+        );
+      }
+
+      getNextStimulusSpec(stimulusType, blurMode) {
+        const orientations = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+        const orientation = orientations[Math.floor(Math.random() * orientations.length)];
+
+        const gapArcmin = Math.max(2.5, Math.min(9.0, 3.2 + this.currentBlurArcmin * 0.45));
+
+        if (blurMode === 'astigmatic_meridian') {
+          const axes = [0, 45, 90, 135];
+          this.currentAxisDeg = axes[this.trials.length % axes.length];
+        } else {
+          this.currentAxisDeg = 0;
+        }
+
+        if (blurMode === 'jnd_comparison' || stimulusType === 'duochrome') {
+          const testIsA = Math.random() < 0.5;
+          const refBlur = 0.6;
+          const testBlur = Number(this.currentBlurArcmin.toFixed(2));
+          return {
+            type: stimulusType,
+            blurMode,
+            blurArcmin: testBlur,
+            blurArcminA: testIsA ? testBlur : refBlur,
+            blurArcminB: testIsA ? refBlur : testBlur,
+            sharperTarget: testIsA ? 'B' : 'A',
+            gapArcmin: Number(gapArcmin.toFixed(2)),
+            orientation,
+            orientationA: orientation,
+            orientationB: orientations[(orientations.indexOf(orientation) + 1) % 4],
+            axisDeg: this.currentAxisDeg
+          };
+        }
+
+        return {
+          type: stimulusType,
+          blurMode,
+          blurArcmin: Number(this.currentBlurArcmin.toFixed(2)),
+          gapArcmin: Number(gapArcmin.toFixed(2)),
+          orientation,
+          axisDeg: this.currentAxisDeg
+        };
+      }
+
+      recordResponse(spec, userResponse, reactionTimeMs) {
+        let isCorrect = false;
+
+        if (spec.blurMode === 'jnd_comparison' || spec.type === 'duochrome') {
+          if (userResponse === 'EQUAL') {
+            isCorrect = false;
+          } else {
+            isCorrect = userResponse === spec.sharperTarget;
+          }
+        } else {
+          isCorrect = userResponse === spec.orientation;
+        }
+
+        let stepDirection = null;
+        let isReversal = false;
+
+        if (isCorrect) {
+          this.consecutiveCorrect += 1;
+          if (this.consecutiveCorrect >= 2) {
+            stepDirection = 'UP';
+            this.consecutiveCorrect = 0;
+          }
+        } else {
+          this.consecutiveCorrect = 0;
+          stepDirection = 'DOWN';
+        }
+
+        if (stepDirection) {
+          if (this.lastDirection && this.lastDirection !== stepDirection) {
+            isReversal = true;
+            this.reversals.push({
+              trialIndex: this.trials.length + 1,
+              blurArcmin: this.currentBlurArcmin
+            });
+            this.stepSizeArcmin = Math.max(
+              this.minStepArcmin,
+              Number((this.stepSizeArcmin * 0.72).toFixed(3))
+            );
+          }
+          this.lastDirection = stepDirection;
+        }
+
+        const cutoffCpd = Number((30 / (Math.PI * Math.max(0.3, spec.blurArcmin))).toFixed(2));
+
+        const trialRecord = {
+          trialNumber: this.trials.length + 1,
+          stimulusType: spec.type,
+          blurMode: spec.blurMode,
+          blurArcmin: spec.blurArcmin,
+          gapArcmin: spec.gapArcmin,
+          cutoffCpd,
+          axisDeg: spec.axisDeg,
+          shownTarget: spec.sharperTarget || spec.orientation,
+          userResponse,
+          isCorrect,
+          isReversal,
+          stepSizeArcmin: this.stepSizeArcmin,
+          reactionTimeMs: Math.round(reactionTimeMs),
+          timestamp: new Date().toISOString()
+        };
+
+        this.trials.push(trialRecord);
+
+        if (stepDirection === 'UP') {
+          this.currentBlurArcmin = Math.min(
+            this.maxBlurArcmin,
+            Number((this.currentBlurArcmin + this.stepSizeArcmin).toFixed(2))
+          );
+        } else if (stepDirection === 'DOWN') {
+          this.currentBlurArcmin = Math.max(
+            this.minBlurArcmin,
+            Number((this.currentBlurArcmin - this.stepSizeArcmin).toFixed(2))
+          );
+        }
+
+        return trialRecord;
+      }
+
+      computeThresholdMetrics() {
+        if (this.trials.length === 0) {
+          return {
+            btiArcmin: null,
+            sdArcmin: null,
+            meanRtMs: null,
+            trialCount: 0,
+            reversalCount: 0,
+            cylinderArcminDelta: 0,
+            weakestAxisDeg: 180,
+            duochromeBias: null
+          };
+        }
+
+        let sampleValues = [];
+        if (this.reversals.length >= 2) {
+          const tailReversals = this.reversals.slice(-4);
+          sampleValues = tailReversals.map(r => r.blurArcmin);
+        } else {
+          const tailTrials = this.trials.slice(-4);
+          sampleValues = tailTrials.map(t => t.blurArcmin);
+        }
+
+        const mean = sampleValues.reduce((a, b) => a + b, 0) / sampleValues.length;
+        const variance =
+          sampleValues.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) /
+          sampleValues.length;
+        const sd = Math.sqrt(variance);
+
+        const meanRt =
+          this.trials.reduce((acc, t) => acc + t.reactionTimeMs, 0) / this.trials.length;
+
+        const meridianTrials = this.trials.filter(t => t.blurMode === 'astigmatic_meridian');
+        let cylinderArcminDelta = 0;
+        let weakestAxisDeg = 180;
+        if (meridianTrials.length >= 4) {
+          const axisGroups = {};
+          meridianTrials.forEach(t => {
+            if (!axisGroups[t.axisDeg]) axisGroups[t.axisDeg] = [];
+            axisGroups[t.axisDeg].push(t.isCorrect ? t.blurArcmin : t.blurArcmin * 0.7);
+          });
+          let minVal = Infinity;
+          let maxVal = -Infinity;
+          Object.entries(axisGroups).forEach(([axis, vals]) => {
+            const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+            if (avg < minVal) {
+              minVal = avg;
+              weakestAxisDeg = Number(axis) === 0 ? 180 : Number(axis);
+            }
+            if (avg > maxVal) maxVal = avg;
+          });
+          if (isFinite(minVal) && isFinite(maxVal)) {
+            cylinderArcminDelta = Math.max(0, Number((maxVal - minVal).toFixed(2)));
+          }
+        }
+
+        const duoTrials = this.trials.filter(t => t.stimulusType === 'duochrome');
+        let duochromeBias = null;
+        if (duoTrials.length > 0) {
+          let score = 0;
+          duoTrials.forEach(t => {
+            if (t.userResponse === 'A') score -= 1;
+            else if (t.userResponse === 'B') score += 1;
+          });
+          if (score !== 0) duochromeBias = score > 0 ? 1 : -1;
+        }
+
+        return {
+          btiArcmin: Number(mean.toFixed(2)),
+          sdArcmin: Number(sd.toFixed(2)),
+          meanRtMs: Math.round(meanRt),
+          trialCount: this.trials.length,
+          reversalCount: this.reversals.length,
+          cylinderArcminDelta,
+          weakestAxisDeg,
+          duochromeBias
+        };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 4: RefractiveModelInterface
+     * =========================================================================
+     */
+    class RefractiveModelInterface {
+      constructor() {
+        this.params = {
+          interceptB0: 0.0,
+          blurSlopeB1: -0.35,
+          emmetropicRefBti: 4.50,
+          distanceWeightB2: 0.0
+        };
+      }
+
+      setParams(newParams) {
+        this.params = { ...this.params, ...newParams };
+      }
+
+      _roundQuarterDiopter(val) {
+        const rounded = Math.round(val * 4) / 4;
+        return Object.is(rounded, -0) ? 0 : rounded;
+      }
+
+      _formatDiopter(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return '— D';
+        const clean = Object.is(val, -0) ? 0 : val;
+        const sign = clean > 0 ? '+' : '';
+        return `${sign}${clean.toFixed(2)} D`;
+      }
+
+      estimateRefractiveError(metricsOrBti, viewingDistanceCm) {
+        const metrics =
+          typeof metricsOrBti === 'object' && metricsOrBti !== null
+            ? metricsOrBti
+            : { btiArcmin: metricsOrBti };
+
+        const btiArcmin = metrics.btiArcmin;
+        if (btiArcmin === null || btiArcmin === undefined) {
+          return {
+            rawDiopters: null,
+            roundedDiopters: null,
+            sphereD: null,
+            cylinderD: null,
+            axisDeg: null,
+            sphericalEquivalentD: null,
+            formatted: '— D',
+            formattedSphere: '— D',
+            formattedCylinder: '— D',
+            formattedSE: '— D',
+            classification: 'Awaiting Data'
+          };
+        }
+
+        const deltaBti = this.params.emmetropicRefBti - btiArcmin;
+        const vergenceDemand = 100 / viewingDistanceCm;
+        let raw =
+          this.params.interceptB0 +
+          this.params.blurSlopeB1 * deltaBti +
+          this.params.distanceWeightB2 * vergenceDemand;
+
+        if (metrics.duochromeBias !== null && metrics.duochromeBias !== undefined && raw !== 0) {
+          raw = Math.abs(raw) * metrics.duochromeBias;
+        }
+
+        const sphericalEquivalentD = this._roundQuarterDiopter(raw);
+
+        const cylDelta = metrics.cylinderArcminDelta || 0;
+        const rawCyl = -Math.abs(cylDelta * Math.abs(this.params.blurSlopeB1) * 0.65);
+        const cylinderD = this._roundQuarterDiopter(rawCyl);
+        const axisDeg = cylinderD !== 0 ? (metrics.weakestAxisDeg || 180) : 180;
+
+        const sphereD = this._roundQuarterDiopter(sphericalEquivalentD - cylinderD / 2);
+
+        let classification = 'Emmetropic Range';
+        if (sphericalEquivalentD <= -0.5) classification = 'Myopic Tendency';
+        else if (sphericalEquivalentD >= 0.5) classification = 'Hyperopic Tendency';
+        if (Math.abs(cylinderD) >= 0.5) classification += ' · Astigmatic';
+
+        const formattedSE = this._formatDiopter(sphericalEquivalentD);
+        return {
+          rawDiopters: Number(raw.toFixed(3)),
+          roundedDiopters: Number(sphericalEquivalentD.toFixed(2)),
+          sphereD: Number(sphereD.toFixed(2)),
+          cylinderD: Number(cylinderD.toFixed(2)),
+          axisDeg,
+          sphericalEquivalentD: Number(sphericalEquivalentD.toFixed(2)),
+          formatted: formattedSE,
+          formattedSphere: this._formatDiopter(sphereD),
+          formattedCylinder: this._formatDiopter(cylinderD),
+          formattedSE,
+          classification
+        };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 5: SessionManager & Application Controller
+     * =========================================================================
+     */
+    class SessionManager {
+      constructor() {
+        this.cal = new CalibrationModule();
+        this.stimulusCanvas = document.getElementById('stimulus-canvas');
+        this.renderer = new StimulusRenderer(this.stimulusCanvas, this.cal);
+        this.model = new RefractiveModelInterface();
+
+        this.engines = {
+          OD: new AdaptiveEngine({ maxTrials: 16, targetReversals: 6 }),
+          OS: new AdaptiveEngine({ maxTrials: 16, targetReversals: 6 })
+        };
+
+        this.currentStep = 0;
+        this.activeEye = 'OD';
+        this.currentSpec = null;
+        this.trialStartTime = 0;
+
+        this._bindEvents();
+        this._updateCalibrationUI();
+        this._goToStep(0);
+      }
+
+      _bindEvents() {
+        document.querySelectorAll('.step-nav').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const step = Number(btn.dataset.step);
+            this._goToStep(step);
+          });
+        });
+
+        const slider = document.getElementById('slider-card-width');
+        slider.addEventListener('input', e => {
+          this.cal.setCardWidthPx(e.target.value);
+          this._updateCalibrationUI();
+        });
+
+        document.getElementById('btn-ppi-dec').addEventListener('click', () => {
+          this.cal.setCardWidthPx(this.cal.cardWidthPx - 1);
+          slider.value = this.cal.cardWidthPx;
+          this._updateCalibrationUI();
+        });
+
+        document.getElementById('btn-ppi-inc').addEventListener('click', () => {
+          this.cal.setCardWidthPx(this.cal.cardWidthPx + 1);
+          slider.value = this.cal.cardWidthPx;
+          this._updateCalibrationUI();
+        });
+
+        document.querySelectorAll('.dist-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dist = Number(btn.dataset.dist);
+            this.cal.setViewingDistanceCm(dist);
+            document.getElementById('input-custom-dist').value = dist;
+            this._updateCalibrationUI();
+          });
+        });
+
+        document.getElementById('input-custom-dist').addEventListener('input', e => {
+          const val = Number(e.target.value);
+          if (val >= 25 && val <= 400) {
+            this.cal.setViewingDistanceCm(val);
+            this._updateCalibrationUI();
+          }
+        });
+
+        document.getElementById('select-stimulus-type').addEventListener('change', e => {
+          this.cal.stimulusType = e.target.value;
+        });
+        document.getElementById('select-blur-mode').addEventListener('change', e => {
+          this.cal.blurMode = e.target.value;
+        });
+
+        document.getElementById('btn-start-od').addEventListener('click', () => {
+          this._goToStep(1);
+        });
+
+        document.getElementById('btn-quick-recalibrate').addEventListener('click', () => {
+          this._goToStep(0);
+        });
+
+        document.getElementById('btn-skip-eye').addEventListener('click', () => {
+          if (this.activeEye === 'OD') {
+            this._goToStep(2);
+          } else {
+            this._goToStep(3);
+          }
+        });
+
+        document.getElementById('toggle-dark-aperture').addEventListener('change', e => {
+          this.renderer.darkPolarity = e.target.checked;
+          const wrap = document.getElementById('aperture-wrapper');
+          wrap.classList.toggle('dark-aperture', e.target.checked);
+          wrap.classList.toggle('stimulus-aperture', !e.target.checked);
+          if (this.currentSpec) this.renderer.render(this.currentSpec);
+        });
+
+        document.querySelectorAll('.resp-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this._handleUserResponse(btn.dataset.response);
+          });
+        });
+
+        window.addEventListener('keydown', e => {
+          if (this.currentStep !== 1 && this.currentStep !== 2) return;
+          if (!document.getElementById('modal-science').classList.contains('hidden')) return;
+
+          const is2IFC =
+            this.cal.blurMode === 'jnd_comparison' || this.cal.stimulusType === 'duochrome';
+
+          if (is2IFC) {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); this._handleUserResponse('A'); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); this._handleUserResponse('B'); }
+            else if (e.key === ' ') { e.preventDefault(); this._handleUserResponse('EQUAL'); }
+          } else {
+            if (e.key === 'ArrowUp') { e.preventDefault(); this._handleUserResponse('UP'); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); this._handleUserResponse('DOWN'); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); this._handleUserResponse('LEFT'); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); this._handleUserResponse('RIGHT'); }
+            else if (e.key === ' ') { e.preventDefault(); this._handleUserResponse('UNRESOLVABLE'); }
+          }
+        });
+
+        ['param-b0', 'param-b1', 'param-ref-bti'].forEach(id => {
+          document.getElementById(id).addEventListener('input', () => {
+            this.model.setParams({
+              interceptB0: Number(document.getElementById('param-b0').value) || 0,
+              blurSlopeB1: Number(document.getElementById('param-b1').value) || 0,
+              emmetropicRefBti: Number(document.getElementById('param-ref-bti').value) || 4.5
+            });
+            this._renderReport();
+          });
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => this._exportJSON());
+        document.getElementById('btn-export-csv').addEventListener('click', () => this._exportCSV());
+
+        document.getElementById('btn-protocol-info').addEventListener('click', () => {
+          document.getElementById('modal-science').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+          document.getElementById('modal-science').classList.add('hidden');
+        });
+        document.getElementById('btn-close-modal-footer').addEventListener('click', () => {
+          document.getElementById('modal-science').classList.add('hidden');
+        });
+        document.getElementById('btn-reset-session').addEventListener('click', () => {
+          this.engines.OD.reset();
+          this.engines.OS.reset();
+          document.getElementById('nav-od-summary').textContent = 'Occlude Left Eye';
+          document.getElementById('nav-os-summary').textContent = 'Occlude Right Eye';
+          document.getElementById('nav-rep-summary').textContent = 'SPH · CYL · SE · Export';
+          this._goToStep(0);
+        });
+
+        window.addEventListener('resize', () => {
+          if ((this.currentStep === 1 || this.currentStep === 2) && this.currentSpec) {
+            this.renderer.render(this.currentSpec);
+            this._drawLiveStaircase();
+          } else if (this.currentStep === 3) {
+            this._drawReportComparisonChart();
+          }
+        });
+      }
+
+      _updateCalibrationUI() {
+        const cardBox = document.getElementById('reference-card-box');
+        const ratio = this.cal.CARD_HEIGHT_MM / this.cal.CARD_WIDTH_MM;
+        cardBox.style.width = `${this.cal.cardWidthPx}px`;
+        cardBox.style.height = `${Math.round(this.cal.cardWidthPx * ratio)}px`;
+
+        const ppi = this.cal.getPPI();
+        const pxDeg = this.cal.getPixelsPerDegree();
+        const pxArcmin = this.cal.getPixelsPerArcmin();
+
+        document.getElementById('cal-card-px-width').textContent = `${this.cal.cardWidthPx} px`;
+        document.getElementById('cal-readout-ppi').textContent = `${ppi.toFixed(1)} px/in`;
+        document.getElementById('cal-readout-px-deg').textContent = `${pxDeg.toFixed(1)} px/deg`;
+        document.getElementById('cal-readout-px-arcmin').textContent = `${pxArcmin.toFixed(2)} px`;
+        document.getElementById('cal-dpr-val').textContent = `${(window.devicePixelRatio || 1).toFixed(2)}x`;
+        document.getElementById('vergence-demand-label').textContent =
+          `Accomm. demand: ${this.cal.getAccommodativeDemandD().toFixed(2)} D`;
+        document.getElementById('nav-cal-summary').textContent =
+          `${ppi.toFixed(0)} PPI · ${this.cal.viewingDistanceCm} cm`;
+
+        document.querySelectorAll('.dist-btn').forEach(btn => {
+          const isMatch = Number(btn.dataset.dist) === this.cal.viewingDistanceCm;
+          btn.className = isMatch
+            ? 'dist-btn py-2 px-3 rounded-lg border text-xs font-mono font-semibold bg-[#B69A68] border-[#B69A68] text-[#111111] shadow-sm'
+            : 'dist-btn py-2 px-3 rounded-lg border text-xs font-mono font-semibold bg-[#FAF6F0] border-[#D8CEC0] text-[#111111] hover:border-[#B69A68]';
+        });
+      }
+
+      _goToStep(stepIndex) {
+        this.currentStep = stepIndex;
+
+        document.querySelectorAll('.step-nav').forEach((btn, idx) => {
+          const badge = btn.querySelector('span');
+          if (idx === stepIndex) {
+            btn.className = 'step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#EFE8DE] border-[#B69A68] text-[#111111] shadow-xs';
+            badge.className = 'w-7 h-7 rounded-lg bg-[#B69A68] text-[#111111] font-mono text-xs font-bold flex items-center justify-center shrink-0';
+          } else {
+            btn.className = 'step-nav w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 bg-[#FAF6F0] border-[#D8CEC0] text-[#5C544B] hover:bg-[#EFE8DE]/60';
+            badge.className = 'w-7 h-7 rounded-lg bg-[#E5DBCF] text-[#5C544B] font-mono text-xs font-bold flex items-center justify-center shrink-0';
+          }
+        });
+
+        const viewCal = document.getElementById('view-calibration');
+        const viewTest = document.getElementById('view-testing');
+        const viewRep = document.getElementById('view-report');
+
+        viewCal.classList.add('hidden');
+        viewTest.classList.add('hidden');
+        viewRep.classList.add('hidden');
+
+        if (stepIndex === 0) {
+          viewCal.classList.remove('hidden');
+        } else if (stepIndex === 1 || stepIndex === 2) {
+          this.activeEye = stepIndex === 1 ? 'OD' : 'OS';
+          viewTest.classList.remove('hidden');
+          this._setupEyeSession(this.activeEye);
+        } else if (stepIndex === 3) {
+          viewRep.classList.remove('hidden');
+          this._renderReport();
+        }
+      }
+
+      _setupEyeSession(eye) {
+        const engine = this.engines[eye];
+        if (engine.isComplete()) {
+          engine.reset();
+        }
+
+        const isOD = eye === 'OD';
+        document.getElementById('active-eye-badge').textContent = eye;
+        document.getElementById('active-eye-title').textContent = isOD
+          ? 'Right Eye (OD) — Monocular Blur Sensitivity'
+          : 'Left Eye (OS) — Monocular Blur Sensitivity';
+        document.getElementById('occlusion-instruction').innerHTML = isOD
+          ? 'Gently cover your <strong>LEFT EYE (OS)</strong> with your palm or an occluder without pressing on the eyeball.'
+          : 'Gently cover your <strong>RIGHT EYE (OD)</strong> with your palm or an occluder without pressing on the eyeball.';
+
+        const modeNames = {
+          psf_threshold: 'PSF Staircase',
+          jnd_comparison: '2-IFC Clarity JND',
+          astigmatic_meridian: 'Meridian Axis Probe'
+        };
+        document.getElementById('active-mode-tag').textContent = modeNames[this.cal.blurMode] || 'PSF Staircase';
+
+        const is2IFC =
+          this.cal.blurMode === 'jnd_comparison' || this.cal.stimulusType === 'duochrome';
+        document.getElementById('controls-4afc').classList.toggle('hidden', is2IFC);
+        document.getElementById('controls-2ifc').classList.toggle('hidden', !is2IFC);
+        document.getElementById('2ifc-badge').classList.toggle('hidden', !is2IFC);
+
+        if (this.cal.stimulusType === 'duochrome') {
+          document.getElementById('prompt-2ifc-text').textContent =
+            'Duochrome Chromatic Balance: Which target appears sharper/darker—Red (A) or Green (B)?';
+        } else {
+          document.getElementById('prompt-2ifc-text').textContent =
+            'Compare Condition A and Condition B: Which target is sharper and higher contrast?';
+        }
+
+        this._presentNextTrial();
+      }
+
+      _presentNextTrial() {
+        const engine = this.engines[this.activeEye];
+        if (engine.isComplete()) {
+          const metrics = engine.computeThresholdMetrics();
+          const est = this.model.estimateRefractiveError(metrics, this.cal.viewingDistanceCm);
+          const summaryEl = document.getElementById(
+            this.activeEye === 'OD' ? 'nav-od-summary' : 'nav-os-summary'
+          );
+          summaryEl.textContent = `Est: ${est.formattedSE} (${metrics.btiArcmin}′)`;
+
+          if (this.activeEye === 'OD') {
+            this._goToStep(2);
+          } else {
+            this._goToStep(3);
+          }
+          return;
+        }
+
+        this.currentSpec = engine.getNextStimulusSpec(
+          this.cal.stimulusType,
+          this.cal.blurMode
+        );
+        this.renderer.render(this.currentSpec);
+        this.trialStartTime = performance.now();
+
+        this._updateTelemetryUI();
+      }
+
+      _handleUserResponse(responseCode) {
+        if (!this.currentSpec) return;
+        const rt = performance.now() - this.trialStartTime;
+        const engine = this.engines[this.activeEye];
+        const record = engine.recordResponse(this.currentSpec, responseCode, rt);
+
+        const toast = document.getElementById('feedback-toast');
+        toast.textContent = `Trial ${record.trialNumber} · ${record.blurArcmin.toFixed(2)} arcmin`;
+        toast.classList.remove('opacity-0');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 550);
+
+        this._presentNextTrial();
+      }
+
+      _updateTelemetryUI() {
+        const engine = this.engines[this.activeEye];
+        const spec = this.currentSpec;
+        if (!spec) return;
+
+        document.getElementById('trial-num-display').textContent = engine.trials.length + 1;
+        document.getElementById('trial-max-display').textContent = engine.maxTrials;
+        document.getElementById('reversal-count-display').textContent = engine.reversals.length;
+
+        const blurPx = this.cal.arcminToPx(spec.blurArcmin);
+        const cutoffCpd = 30 / (Math.PI * Math.max(0.3, spec.blurArcmin));
+
+        document.getElementById('telem-blur-arcmin').textContent = `${spec.blurArcmin.toFixed(2)} arcmin`;
+        document.getElementById('telem-blur-px').textContent = `${blurPx.toFixed(2)} px kernel`;
+        document.getElementById('telem-spatial-freq').textContent = `${cutoffCpd.toFixed(2)} cpd`;
+        document.getElementById('telem-optotype-size').textContent = `Gap: ${spec.gapArcmin.toFixed(1)} arcmin`;
+        document.getElementById('telem-step-size').textContent = `${engine.stepSizeArcmin.toFixed(2)} arcmin`;
+        document.getElementById('telem-axis').textContent =
+          spec.axisDeg > 0 ? `${spec.axisDeg}° Meridian` : 'Isotropic (0°)';
+
+        const logContainer = document.getElementById('live-trial-log');
+        if (engine.trials.length === 0) {
+          logContainer.innerHTML = '<div class="p-2.5 text-[#777067] text-center">Awaiting first response...</div>';
+        } else {
+          logContainer.innerHTML = [...engine.trials]
+            .reverse()
+            .map(t => {
+              const badge = t.isCorrect
+                ? '<span class="text-[#9F8354] font-bold">✓</span>'
+                : '<span class="text-rose-600 font-bold">✕</span>';
+              const rev = t.isReversal ? '<span class="px-1 bg-[#D6C2A0]/40 text-[#111111] rounded">REV</span>' : '';
+              return `<div class="px-2.5 py-1.5 flex items-center justify-between text-[#111111]">
+                <span>#${t.trialNumber} · ${t.blurArcmin.toFixed(2)}′</span>
+                <span class="flex items-center gap-1.5">${rev} ${t.userResponse} ${badge}</span>
+              </div>`;
+            })
+            .join('');
+        }
+
+        this._drawLiveStaircase();
+      }
+
+      _drawLiveStaircase() {
+        const canvas = document.getElementById('live-staircase-canvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(200, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(120, Math.floor(rect.height * dpr));
+
+        const ctx = canvas.getContext('2d');
+        const { width, height } = canvas;
+        ctx.clearRect(0, 0, width, height);
+
+        const trials = this.engines[this.activeEye].trials;
+        const pad = 16 * dpr;
+
+        ctx.strokeStyle = '#2E2A24';
+        ctx.lineWidth = 1 * dpr;
+        for (let i = 0; i <= 3; i++) {
+          const y = pad + ((height - 2 * pad) * i) / 3;
+          ctx.beginPath();
+          ctx.moveTo(pad, y);
+          ctx.lineTo(width - pad, y);
+          ctx.stroke();
+        }
+
+        if (trials.length === 0) return;
+
+        const maxBlur = Math.max(8, ...trials.map(t => t.blurArcmin)) * 1.15;
+        const maxX = Math.max(8, trials.length);
+
+        const toX = idx => pad + (idx / (maxX - 1 || 1)) * (width - 2 * pad);
+        const toY = val => height - pad - (val / maxBlur) * (height - 2 * pad);
+
+        ctx.strokeStyle = '#B69A68';
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        trials.forEach((t, i) => {
+          const x = toX(i);
+          const y = toY(t.blurArcmin);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        trials.forEach((t, i) => {
+          const x = toX(i);
+          const y = toY(t.blurArcmin);
+          ctx.beginPath();
+          ctx.arc(x, y, 3.5 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = t.isCorrect ? '#D6C2A0' : '#F43F5E';
+          ctx.fill();
+
+          if (t.isReversal) {
+            ctx.beginPath();
+            ctx.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
+            ctx.strokeStyle = '#B69A68';
+            ctx.lineWidth = 1.5 * dpr;
+            ctx.stroke();
+          }
+        });
+      }
+
+      _renderReport() {
+        const odMetrics = this.engines.OD.computeThresholdMetrics();
+        const osMetrics = this.engines.OS.computeThresholdMetrics();
+
+        const odEst = this.model.estimateRefractiveError(
+          odMetrics,
+          this.cal.viewingDistanceCm
+        );
+        const osEst = this.model.estimateRefractiveError(
+          osMetrics,
+          this.cal.viewingDistanceCm
+        );
+
+        document.getElementById('rx-viewing-meta').textContent =
+          `Viewing Distance: ${this.cal.viewingDistanceCm} cm (${this.cal.getAccommodativeDemandD().toFixed(2)} D Demand)`;
+
+        document.getElementById('rx-od-sph').textContent = odEst.formattedSphere;
+        document.getElementById('rx-od-cyl').textContent = odEst.formattedCylinder;
+        document.getElementById('rx-od-axis').textContent =
+          odEst.axisDeg !== null ? `${odEst.axisDeg}°` : '—';
+        document.getElementById('rx-od-se').textContent = odEst.formattedSE;
+        document.getElementById('rx-od-bti').textContent =
+          odMetrics.btiArcmin !== null ? `${odMetrics.btiArcmin.toFixed(2)} arcmin` : '— arcmin';
+        document.getElementById('rx-od-class').textContent = odEst.classification;
+
+        document.getElementById('rx-os-sph').textContent = osEst.formattedSphere;
+        document.getElementById('rx-os-cyl').textContent = osEst.formattedCylinder;
+        document.getElementById('rx-os-axis').textContent =
+          osEst.axisDeg !== null ? `${osEst.axisDeg}°` : '—';
+        document.getElementById('rx-os-se').textContent = osEst.formattedSE;
+        document.getElementById('rx-os-bti').textContent =
+          osMetrics.btiArcmin !== null ? `${osMetrics.btiArcmin.toFixed(2)} arcmin` : '— arcmin';
+        document.getElementById('rx-os-class').textContent = osEst.classification;
+
+        document.getElementById('od-bti-val').textContent =
+          odMetrics.btiArcmin !== null ? `${odMetrics.btiArcmin.toFixed(2)} arcmin` : '— arcmin';
+        document.getElementById('od-bti-sd').textContent =
+          odMetrics.sdArcmin !== null ? `SD: ±${odMetrics.sdArcmin.toFixed(2)} arcmin` : 'SD: ±—';
+        document.getElementById('od-diopter-val').textContent = odEst.formattedSE;
+        document.getElementById('od-rx-breakdown').textContent =
+          odEst.sphereD !== null
+            ? `SPH ${odEst.formattedSphere} / CYL ${odEst.formattedCylinder} × ${odEst.axisDeg}°`
+            : 'SPH — / CYL — × —°';
+        document.getElementById('od-class-label').textContent = `Class: ${odEst.classification}`;
+        document.getElementById('od-trials-count').textContent = odMetrics.trialCount;
+        document.getElementById('od-reversals-count').textContent = odMetrics.reversalCount;
+        document.getElementById('od-mean-rt').textContent =
+          odMetrics.meanRtMs !== null ? `${odMetrics.meanRtMs} ms` : '— ms';
+        document.getElementById('od-status-badge').textContent =
+          odMetrics.trialCount > 0 ? 'Data Recorded' : 'Not Tested';
+
+        document.getElementById('os-bti-val').textContent =
+          osMetrics.btiArcmin !== null ? `${osMetrics.btiArcmin.toFixed(2)} arcmin` : '— arcmin';
+        document.getElementById('os-bti-sd').textContent =
+          osMetrics.sdArcmin !== null ? `SD: ±${osMetrics.sdArcmin.toFixed(2)} arcmin` : 'SD: ±—';
+        document.getElementById('os-diopter-val').textContent = osEst.formattedSE;
+        document.getElementById('os-rx-breakdown').textContent =
+          osEst.sphereD !== null
+            ? `SPH ${osEst.formattedSphere} / CYL ${osEst.formattedCylinder} × ${osEst.axisDeg}°`
+            : 'SPH — / CYL — × —°';
+        document.getElementById('os-class-label').textContent = `Class: ${osEst.classification}`;
+        document.getElementById('os-trials-count').textContent = osMetrics.trialCount;
+        document.getElementById('os-reversals-count').textContent = osMetrics.reversalCount;
+        document.getElementById('os-mean-rt').textContent =
+          osMetrics.meanRtMs !== null ? `${osMetrics.meanRtMs} ms` : '— ms';
+        document.getElementById('os-status-badge').textContent =
+          osMetrics.trialCount > 0 ? 'Data Recorded' : 'Not Tested';
+
+        if (odEst.sphericalEquivalentD !== null || osEst.sphericalEquivalentD !== null) {
+          document.getElementById('nav-rep-summary').textContent =
+            `OD ${odEst.formattedSE} · OS ${osEst.formattedSE}`;
+        }
+
+        const allRows = [
+          ...this.engines.OD.trials.map(t => ({ eye: 'OD', ...t })),
+          ...this.engines.OS.trials.map(t => ({ eye: 'OS', ...t }))
+        ];
+
+        const tbody = document.getElementById('report-table-body');
+        if (allRows.length === 0) {
+          tbody.innerHTML =
+            '<tr><td colspan="10" class="px-4 py-6 text-center text-[#777067]">No trials recorded yet. Complete OD or OS testing steps to populate dataset.</td></tr>';
+        } else {
+          tbody.innerHTML = allRows
+            .map(
+              r => `<tr class="hover:bg-[#EFE8DE]/70">
+              <td class="px-3 py-1.5 font-bold ${r.eye === 'OD' ? 'text-[#9F8354]' : 'text-[#7A6238]'}">${r.eye}</td>
+              <td class="px-3 py-1.5 text-[#111111]">${r.trialNumber}</td>
+              <td class="px-3 py-1.5 text-[#111111]">${r.stimulusType}</td>
+              <td class="px-3 py-1.5 text-right text-[#111111]">${r.blurArcmin.toFixed(2)}</td>
+              <td class="px-3 py-1.5 text-right text-[#111111]">${r.cutoffCpd.toFixed(2)}</td>
+              <td class="px-3 py-1.5 text-[#111111]">${r.shownTarget}</td>
+              <td class="px-3 py-1.5 text-[#111111]">${r.userResponse}</td>
+              <td class="px-3 py-1.5 text-center ${r.isCorrect ? 'text-[#9F8354] font-bold' : 'text-rose-600'}">${r.isCorrect ? 'YES' : 'NO'}</td>
+              <td class="px-3 py-1.5 text-center text-[#111111]">${r.isReversal ? '★' : '—'}</td>
+              <td class="px-3 py-1.5 text-right text-[#111111]">${r.reactionTimeMs}</td>
+            </tr>`
+            )
+            .join('');
+        }
+
+        this._drawReportComparisonChart();
+      }
+
+      _drawReportComparisonChart() {
+        const canvas = document.getElementById('report-comparison-canvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(180, Math.floor(rect.height * dpr));
+
+        const ctx = canvas.getContext('2d');
+        const { width, height } = canvas;
+        ctx.clearRect(0, 0, width, height);
+
+        const odTrials = this.engines.OD.trials;
+        const osTrials = this.engines.OS.trials;
+        const padLeft = 42 * dpr;
+        const padRight = 18 * dpr;
+        const padTop = 18 * dpr;
+        const padBottom = 26 * dpr;
+
+        const allBlur = [...odTrials, ...osTrials].map(t => t.blurArcmin);
+        const maxBlur = Math.max(8, ...allBlur) * 1.15;
+        const maxTrials = Math.max(8, odTrials.length, osTrials.length);
+
+        ctx.strokeStyle = '#2E2A24';
+        ctx.fillStyle = '#A89E90';
+        ctx.font = `${Math.round(10 * dpr)}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'right';
+
+        for (let i = 0; i <= 4; i++) {
+          const val = (maxBlur * (4 - i)) / 4;
+          const y = padTop + ((height - padTop - padBottom) * i) / 4;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(width - padRight, y);
+          ctx.stroke();
+          ctx.fillText(`${val.toFixed(1)}′`, padLeft - 6 * dpr, y + 3 * dpr);
+        }
+
+        const plotEye = (trials, strokeColor) => {
+          if (trials.length === 0) return;
+          const toX = idx =>
+            padLeft + (idx / (maxTrials - 1 || 1)) * (width - padLeft - padRight);
+          const toY = val =>
+            height - padBottom - (val / maxBlur) * (height - padTop - padBottom);
+
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = 2.2 * dpr;
+          ctx.beginPath();
+          trials.forEach((t, i) => {
+            const x = toX(i);
+            const y = toY(t.blurArcmin);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+
+          trials.forEach((t, i) => {
+            const x = toX(i);
+            const y = toY(t.blurArcmin);
+            ctx.beginPath();
+            ctx.arc(x, y, 3.2 * dpr, 0, Math.PI * 2);
+            ctx.fillStyle = strokeColor;
+            ctx.fill();
+
+            if (t.isReversal) {
+              ctx.beginPath();
+              ctx.arc(x, y, 6.5 * dpr, 0, Math.PI * 2);
+              ctx.strokeStyle = '#F7F1E9';
+              ctx.lineWidth = 1.5 * dpr;
+              ctx.stroke();
+            }
+          });
+        };
+
+        plotEye(odTrials, '#D6C2A0');
+        plotEye(osTrials, '#B69A68');
+      }
+
+      _buildExportPayload() {
+        const odMetrics = this.engines.OD.computeThresholdMetrics();
+        const osMetrics = this.engines.OS.computeThresholdMetrics();
+        return {
+          protocol: 'EYEFY Screen-Based Psychophysical Blur Estimation v0.1',
+          disclaimer:
+            'Experimental research output only. Digital screen blur is not optically equivalent to trial lenses.',
+          exportedAt: new Date().toISOString(),
+          calibration: this.cal.getSummary(),
+          modelParameters: this.model.params,
+          results: {
+            OD: {
+              ...odMetrics,
+              experimentalEstimate: this.model.estimateRefractiveError(
+                odMetrics,
+                this.cal.viewingDistanceCm
+              ),
+              trials: this.engines.OD.trials
+            },
+            OS: {
+              ...osMetrics,
+              experimentalEstimate: this.model.estimateRefractiveError(
+                osMetrics,
+                this.cal.viewingDistanceCm
+              ),
+              trials: this.engines.OS.trials
+            }
+          }
+        };
+      }
+
+      _exportJSON() {
+        const data = JSON.stringify(this._buildExportPayload(), null, 2);
+        this._triggerDownload(data, 'eyefy_psychophysical_session.json', 'application/json');
+      }
+
+      _exportCSV() {
+        const odMetrics = this.engines.OD.computeThresholdMetrics();
+        const osMetrics = this.engines.OS.computeThresholdMetrics();
+        const odEst = this.model.estimateRefractiveError(odMetrics, this.cal.viewingDistanceCm);
+        const osEst = this.model.estimateRefractiveError(osMetrics, this.cal.viewingDistanceCm);
+
+        const header = [
+          'eye',
+          'trialNumber',
+          'stimulusType',
+          'blurMode',
+          'blurArcmin',
+          'gapArcmin',
+          'cutoffCpd',
+          'axisDeg',
+          'shownTarget',
+          'userResponse',
+          'isCorrect',
+          'isReversal',
+          'reactionTimeMs',
+          'viewingDistanceCm',
+          'effectivePPI',
+          'estimatedSphereD',
+          'estimatedCylinderD',
+          'estimatedAxisDeg',
+          'estimatedSphericalEquivalentD',
+          'refractiveClassification'
+        ].join(',');
+
+        const cal = this.cal.getSummary();
+        const rows = [
+          ...this.engines.OD.trials.map(t => ({ eye: 'OD', est: odEst, ...t })),
+          ...this.engines.OS.trials.map(t => ({ eye: 'OS', est: osEst, ...t }))
+        ].map(r =>
+          [
+            r.eye,
+            r.trialNumber,
+            r.stimulusType,
+            r.blurMode,
+            r.blurArcmin,
+            r.gapArcmin,
+            r.cutoffCpd,
+            r.axisDeg,
+            r.shownTarget,
+            r.userResponse,
+            r.isCorrect,
+            r.isReversal,
+            r.reactionTimeMs,
+            cal.viewingDistanceCm,
+            cal.effectivePPI,
+            r.est.sphereD ?? '',
+            r.est.cylinderD ?? '',
+            r.est.axisDeg ?? '',
+            r.est.sphericalEquivalentD ?? '',
+            `"${r.est.classification}"`
+          ].join(',')
+        );
+
+        this._triggerDownload([header, ...rows].join('\n'), 'eyefy_trials.csv', 'text/csv');
+      }
+
+      _triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.eyefyApp = new SessionManager();
+
+      // Sync exact content height cleanly with parent React container (zero blank space)
+      const shell = document.getElementById('eyefy-shell');
+      const postHeight = () => {
+        if (window.parent && window.parent !== window && shell) {
+          const h = Math.ceil(shell.getBoundingClientRect().height);
+          window.parent.postMessage({ type: 'eyefy-test-height', height: h }, '*');
+        }
+      };
+      if (typeof ResizeObserver !== 'undefined' && shell) {
+        const ro = new ResizeObserver(postHeight);
+        ro.observe(shell);
+      }
+      window.addEventListener('resize', postHeight);
+      setTimeout(postHeight, 80);
+      setTimeout(postHeight, 300);
+    });
+  </script>
+</body>
+</html>
